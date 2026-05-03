@@ -1,0 +1,38 @@
+\usepackage{xcolor}
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{fancyhdr}
+\usepackage{mdframed}
+\usepackage{booktabs}
+\usepackage{colortbl}
+\usepackage{microtype}
+\usepackage{parskip}
+\usepackage{fontspec}
+\usepackage{titling}
+\pretitle{\begin{center}\color{brandblue}\LARGE\bfseries}
+\posttitle{\end{center}}
+\definecolor{brandblue}{HTML}{2171b5}
+\definecolor{brandlight}{HTML}{6baed6}
+\definecolor{branddark}{HTML}{08306b}
+\definecolor{rowalt}{HTML}{EBF3FB}
+\definecolor{accentrule}{HTML}{DDEEFF}
+\definecolor{textgrey}{HTML}{555555}
+\titleformat{\section}{\color{brandblue}\large\bfseries}{\color{brandblue}\thesection}{0.8em}{}[]
+\titleformat{\subsection}{\color{branddark}\normalsize\bfseries}{\color{branddark}\thesubsection}{0.8em}{}[]
+\titleformat{\subsubsection}{\color{brandblue}\normalsize\itshape}{\thesubsubsection}{0.8em}{}[]
+\titlespacing{\section}{0pt}{16pt}{5pt}
+\titlespacing{\subsection}{0pt}{11pt}{3pt}
+\titlespacing{\subsubsection}{0pt}{7pt}{2pt}
+\titlecontents{section}[1.5em]{\smallskip\bfseries\color{brandblue}}{\contentslabel{1.5em}}{}{\titlerule*[6pt]{.}\contentspage}
+\titlecontents{subsection}[3.5em]{\small\color{branddark}}{\contentslabel{2em}}{}{\titlerule*[6pt]{.}\contentspage}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{brandlight}\textit{VTPEH 6270 -- Final Report}}
+\fancyhead[R]{\small\color{brandlight}\textit{Asma Darwish}}
+\fancyfoot[C]{\small\color{textgrey}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{accentrule}\leaders\hrule height \headrulewidth\hfill}}
+\renewcommand{\footrulewidth}{0pt}
+\newmdenv[linecolor=brandblue,linewidth=3pt,topline=false,rightline=false,bottomline=false,backgroundcolor=rowalt,innerleftmargin=12pt,innerrightmargin=10pt,innertopmargin=8pt,innerbottommargin=8pt,skipabove=10pt,skipbelow=10pt]{calloutbox}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}

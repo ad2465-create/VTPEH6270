@@ -1,0 +1,510 @@
+---
+title: "Telehealth Status, Pharmacist Prescribing Authority, and Paxlovid Availability at U.S. COVID-19 Treatment Sites"
+author: "Asma Darwish"
+date: "`r Sys.Date()`"
+output:
+  pdf_document:
+    toc: true
+    toc_depth: 3
+    number_sections: true
+    latex_engine: xelatex
+    includes:
+      in_header: preamble.tex
+geometry: margin=1in
+fontsize: 11pt
+---
+
+```{r write-preamble, include=FALSE}
+# Auto-generates preamble.tex in the working directory so no separate file is needed
+preamble_lines <- c(
+  "\\usepackage{xcolor}",
+  "\\usepackage{titlesec}",
+  "\\usepackage{titletoc}",
+  "\\usepackage{fancyhdr}",
+  "\\usepackage{mdframed}",
+  "\\usepackage{booktabs}",
+  "\\usepackage{colortbl}",
+  "\\usepackage{microtype}",
+  "\\usepackage{parskip}",
+  "\\usepackage{fontspec}",
+  "\\usepackage{titling}",
+  "\\pretitle{\\begin{center}\\color{brandblue}\\LARGE\\bfseries}",
+  "\\posttitle{\\end{center}}",
+  "\\definecolor{brandblue}{HTML}{2171b5}",
+  "\\definecolor{brandlight}{HTML}{6baed6}",
+  "\\definecolor{branddark}{HTML}{08306b}",
+  "\\definecolor{rowalt}{HTML}{EBF3FB}",
+  "\\definecolor{accentrule}{HTML}{DDEEFF}",
+  "\\definecolor{textgrey}{HTML}{555555}",
+  "\\titleformat{\\section}{\\color{brandblue}\\large\\bfseries}{\\color{brandblue}\\thesection}{0.8em}{}[]",
+  "\\titleformat{\\subsection}{\\color{branddark}\\normalsize\\bfseries}{\\color{branddark}\\thesubsection}{0.8em}{}[]",
+  "\\titleformat{\\subsubsection}{\\color{brandblue}\\normalsize\\itshape}{\\thesubsubsection}{0.8em}{}[]",
+  "\\titlespacing{\\section}{0pt}{16pt}{5pt}",
+  "\\titlespacing{\\subsection}{0pt}{11pt}{3pt}",
+  "\\titlespacing{\\subsubsection}{0pt}{7pt}{2pt}",
+  "\\titlecontents{section}[1.5em]{\\smallskip\\bfseries\\color{brandblue}}{\\contentslabel{1.5em}}{}{\\titlerule*[6pt]{.}\\contentspage}",
+  "\\titlecontents{subsection}[3.5em]{\\small\\color{branddark}}{\\contentslabel{2em}}{}{\\titlerule*[6pt]{.}\\contentspage}",
+  "\\pagestyle{fancy}",
+  "\\fancyhf{}",
+  "\\fancyhead[L]{\\small\\color{brandlight}\\textit{VTPEH 6270 -- Final Report}}",
+  "\\fancyhead[R]{\\small\\color{brandlight}\\textit{Asma Darwish}}",
+  "\\fancyfoot[C]{\\small\\color{textgrey}\\thepage}",
+  "\\renewcommand{\\headrulewidth}{0.3pt}",
+  "\\renewcommand{\\headrule}{\\hbox to\\headwidth{\\color{accentrule}\\leaders\\hrule height \\headrulewidth\\hfill}}",
+  "\\renewcommand{\\footrulewidth}{0pt}",
+  "\\newmdenv[linecolor=brandblue,linewidth=3pt,topline=false,rightline=false,bottomline=false,backgroundcolor=rowalt,innerleftmargin=12pt,innerrightmargin=10pt,innertopmargin=8pt,innerbottommargin=8pt,skipabove=10pt,skipbelow=10pt]{calloutbox}",
+  "\\setlength{\\parindent}{0pt}",
+  "\\setlength{\\parskip}{5pt}"
+)
+writeLines(preamble_lines, "preamble.tex")
+```
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo       = FALSE,
+  warning    = FALSE,
+  message    = FALSE,
+  fig.align  = "center",
+  fig.width  = 6,
+  fig.height = 4,
+  out.width  = "85%"
+)
+```
+
+```{r packages}
+library(dplyr)
+library(ggplot2)
+library(tidyr)
+library(knitr)
+library(kableExtra)
+library(broom)
+library(scales)
+```
+
+
+\newpage
+# Introduction
+
+Paxlovid (nirmatrelvir/ritonavir) is the primary orally administered antiviral recommended for high-risk COVID-19 patients, with demonstrated efficacy in reducing hospitalisation and death when initiated within five days of symptom onset (Hammond et al., 2022). To ensure equitable access to this treatment therefore depends critically on the capacity and characteristics of individual provider sites.
+
+Telehealth expanded dramatically during the COVID-19 pandemic as a mechanism for the extension of prescribing reach to patients facing geographic, mobility, or resource barriers (Wosik et al., 2020). Concurrently, pharmacist prescribe authority to enable pharmacists to independently prescribe antivirals without a physician's order; was expanded in many U.S. states to accelerate antiviral access (Shah et al., 2022). These two service enhancements represent complementary, patient-centred models that may co-occur at sites designed for broad COVID-19 treatment delivery.
+
+Prior exploratory analyses (Checkpoints 3--6) of the U.S. HHS COVID-19 Treatment Locator dataset revealed a striking unadjusted association: telehealth sites stocked Paxlovid at a rate of 88.2% versus only 18.1% at non-telehealth sites (OR ~34, p < 0.001). However, these analyses were unadjusted. Pharmacist prescribing authority and patient assistance programme (PAP) enrolment are strongly correlated with telehealth status, and either could confound or mediate the telehealth-Paxlovid relationship.
+
+\begin{calloutbox}
+\textbf{Research Question:} Among U.S. COVID-19 treatment provider sites, is telehealth status independently associated with Paxlovid availability after adjusting for pharmacist prescribing authority and PAP site enrolment?
+
+\medskip
+\textbf{Secondary objective:} Using simulation-based power analysis (Checkpoint 4), estimate the minimum sample size required to reliably detect the observed effect, and contextualise the adequacy of the present dataset.
+\end{calloutbox}
+
+
+# Material and Methods
+
+## Data
+
+The dataset is the U.S. Department of Health and Human Services (HHS) COVID-19 Treatment Locator, downloaded from HealthData.gov. It catalogues **64,236 provider locations** across the United States, with binary indicators for antiviral availability (Paxlovid, Lagevrio, Veklury), telehealth capability, pharmacist prescribing authority, patient assistance programme (PAP) enrolment, and home delivery.
+
+```{r load-data, echo=FALSE}
+dat <- read.csv("COVID-19_Treatments_20260127.csv", stringsAsFactors = FALSE)
+
+dat <- dat %>%
+  mutate(
+    telehealth  = Is.Telehealth.Site == "TRUE",
+    paxlovid    = Has.Paxlovid       == "TRUE",
+    pharm_rx    = Pharmacist.Prescribing == "TRUE",
+    pap         = Is.PAP.Site        == "TRUE"
+  )
+
+cat(sprintf("Total observations  : %d\n",   nrow(dat)))
+cat(sprintf("Telehealth sites    : %d (%.1f%%)\n",
+            sum(dat$telehealth), 100 * mean(dat$telehealth)))
+cat(sprintf("Non-telehealth sites: %d (%.1f%%)\n",
+            sum(!dat$telehealth), 100 * mean(!dat$telehealth)))
+```
+
+No observations were excluded; the full dataset was used. Four binary variables were recoded from character to logical for analysis:
+
+```{r variable-table, echo=FALSE}
+var_df <- data.frame(
+  Variable      = c("telehealth", "paxlovid", "pharm_rx", "pap"),
+  `Source column` = c("Is.Telehealth.Site", "Has.Paxlovid",
+                       "Pharmacist.Prescribing", "Is.PAP.Site"),
+  Role          = c("Exposure", "Outcome",
+                    "Covariate / confounder", "Covariate / confounder"),
+  Type          = rep("Binary (logical)", 4)
+)
+kable(var_df, booktabs = TRUE,
+      caption = "Variables used in the analysis.",
+      col.names = c("Variable", "Source column", "Role", "Type")) %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(seq(1, nrow(var_df), 2), background = "#EBF3FB")
+```
+
+## Statistical Analyses
+
+Three analytic steps were conducted:
+
+**1. Descriptive statistics:** Proportions of each outcome and covariate were computed stratified by telehealth status, and presented in a summary table and bar charts.
+
+**2. Unadjusted and adjusted logistic regression:** A simple logistic regression (`paxlovid ~ telehealth`) replicates the Checkpoint 6 result. A multivariable model (`paxlovid ~ telehealth + pharm_rx + pap`) examines whether the telehealth--Paxlovid association persists after adjustment. Odds ratios (OR) and 95% confidence intervals (CI) are reported for both models. The significance level is alpha = 0.05 (two-sided).
+
+**3. Simulation-based power analysis:** Using the `simulate_paxlovid()` function developed in Checkpoint 4, 500 simulations per scenario were run across a grid of sample sizes (n = 100 to 10,000) and noise levels (SD = 0, 0.5, 1.5). Statistical power was estimated as the proportion of simulations yielding p < 0.05 on a Fisher's exact test. The observed OR (~34) and baseline probability p0 = 0.181 from the real data were used as parameters.
+
+All analyses were conducted in R. Code and data are available at: https://github.com/asmadarwish/vtpeh6270
+
+
+# Results
+
+## Descriptive Statistics
+
+```{r summary-table}
+summary_tbl <- dat %>%
+  group_by(Telehealth = telehealth) %>%
+  summarise(
+    N              = n(),
+    Paxlovid_pct   = round(100 * mean(paxlovid), 1),
+    PharmRx_pct    = round(100 * mean(pharm_rx), 1),
+    PAP_pct        = round(100 * mean(pap), 1),
+    .groups = "drop"
+  ) %>%
+  mutate(Telehealth = ifelse(Telehealth, "Telehealth", "Non-Telehealth"))
+
+kable(summary_tbl, booktabs = TRUE,
+      col.names = c("Telehealth", "N", "Paxlovid", "Pharmacist Rx", "PAP Site"),
+      caption = "Service characteristics stratified by telehealth status. Values show percentage of sites in each group.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(1, background = "#EBF3FB") %>%
+  row_spec(2, bold = TRUE, background = "#BBDAF0")
+```
+
+Telehealth sites (n = 390, 0.6% of all sites) showed substantially higher rates of Paxlovid availability (88.2% vs. 18.1%), pharmacist prescribing authority (90.3% vs. 0.0%), and Lagevrio availability (100% vs. 13.4%), but lower PAP enrolment (91.0% vs. 95.8%) compared to non-telehealth sites.
+
+## Visualizations
+
+```{r fig-paxlovid-bar, fig.cap="Proportion of sites stocking Paxlovid by telehealth status. Error bars are 95% Wilson confidence intervals."}
+prop_df <- dat %>%
+  group_by(telehealth) %>%
+  summarise(
+    n     = n(),
+    n_pax = sum(paxlovid),
+    prop  = mean(paxlovid),
+    .groups = "drop"
+  ) %>%
+  mutate(
+    ci_lo = mapply(function(x, n) prop.test(x, n)$conf.int[1], n_pax, n),
+    ci_hi = mapply(function(x, n) prop.test(x, n)$conf.int[2], n_pax, n),
+    label = ifelse(telehealth,
+                   "Telehealth\n(n = 390)",
+                   "Non-Telehealth\n(n = 63,847)")
+  )
+
+ggplot(prop_df, aes(x = label, y = prop, fill = label)) +
+  geom_col(width = 0.45, show.legend = FALSE) +
+  geom_errorbar(aes(ymin = ci_lo, ymax = ci_hi),
+                width = 0.08, linewidth = 0.6, colour = "grey30") +
+  geom_text(aes(label = paste0(round(prop * 100, 1), "%")),
+            vjust = -1.8, size = 3.5, fontface = "bold") +
+  scale_fill_manual(values = c("Non-Telehealth\n(n = 63,847)" = "#6baed6",
+                               "Telehealth\n(n = 390)"        = "#2171b5")) +
+  scale_y_continuous(labels = percent, limits = c(0, 1.08)) +
+  labs(x = NULL, y = "Proportion Stocking Paxlovid",
+       title = "Paxlovid Availability by Telehealth Status") +
+  theme_bw(base_size = 11) +
+  theme(plot.title          = element_text(face = "bold", hjust = 0.5),
+        panel.grid.major.x  = element_blank())
+```
+
+```{r fig-covariates, fig.cap="Prevalence of key service features by telehealth status.", fig.height=3.5}
+cov_long <- dat %>%
+  group_by(telehealth) %>%
+  summarise(
+    Paxlovid         = round(100 * mean(paxlovid), 1),
+    `Pharmacist Rx`  = round(100 * mean(pharm_rx), 1),
+    `PAP Enrolment`  = round(100 * mean(pap), 1),
+    .groups = "drop"
+  ) %>%
+  pivot_longer(cols = -telehealth, names_to = "Feature", values_to = "Pct") %>%
+  mutate(Group = ifelse(telehealth, "Telehealth", "Non-Telehealth"))
+
+ggplot(cov_long, aes(x = Feature, y = Pct, fill = Group)) +
+  geom_bar(stat = "identity", position = "dodge", width = 0.55) +
+  geom_text(aes(label = paste0(Pct, "%")),
+            position = position_dodge(width = 0.55),
+            vjust = -0.45, size = 3) +
+  scale_fill_manual(values = c("Non-Telehealth" = "#6baed6",
+                               "Telehealth"     = "#2171b5")) +
+  scale_y_continuous(labels = percent_format(scale = 1), limits = c(0, 110)) +
+  labs(x = NULL, y = "Percentage of Sites (%)",
+       title = "Service Feature Prevalence by Telehealth Status",
+       fill  = "Telehealth Status") +
+  theme_bw(base_size = 10) +
+  theme(plot.title         = element_text(face = "bold", hjust = 0.5),
+        legend.position    = "bottom",
+        panel.grid.major.x = element_blank())
+```
+
+## Statistical Analyses
+
+### Contingency Table
+
+```{r contingency-table}
+ct <- table(telehealth = dat$telehealth, paxlovid = dat$paxlovid)
+ct_df <- as.data.frame.matrix(ct)
+rownames(ct_df) <- c("Non-Telehealth", "Telehealth")
+colnames(ct_df) <- c("No Paxlovid", "Stocks Paxlovid")
+
+kable(ct_df, booktabs = TRUE,
+      caption = "2x2 contingency table: telehealth status vs. Paxlovid availability.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(1, background = "#EBF3FB") %>%
+  row_spec(2, bold = TRUE, background = "#BBDAF0")
+```
+
+### Unadjusted Logistic Regression (Model 1)
+
+```{r model-unadjusted}
+mod1 <- glm(paxlovid ~ telehealth, data = dat, family = binomial)
+
+mod1_tidy <- tidy(mod1, exponentiate = TRUE, conf.int = TRUE) %>%
+  mutate(term = recode(term,
+    "(Intercept)"     = "Intercept",
+    "telehealthTRUE"  = "Telehealth (vs. Non-Telehealth)"
+  ))
+
+mod1_out <- mod1_tidy %>%
+  select(Term = term, OR = estimate, CI_lo = conf.low, CI_hi = conf.high, pval = p.value)
+kable(mod1_out,
+      col.names = c("Term", "OR", "CI lower (95)", "CI upper (95)", "p-value"),
+      digits  = c(0, 2, 2, 2, 4),
+      booktabs = TRUE,
+      caption = "Model 1 unadjusted: exponentiated logistic regression coefficients.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(seq(1, nrow(mod1_out), 2), background = "#EBF3FB") %>%
+  row_spec(2, bold = TRUE, color = "#08306b")
+```
+
+### Adjusted Logistic Regression (Model 2)
+
+```{r model-adjusted}
+mod2 <- glm(paxlovid ~ telehealth + pharm_rx + pap, data = dat, family = binomial)
+
+mod2_tidy <- tidy(mod2, exponentiate = TRUE, conf.int = TRUE) %>%
+  mutate(term = recode(term,
+    "(Intercept)"    = "Intercept",
+    "telehealthTRUE" = "Telehealth (vs. Non-Telehealth)",
+    "pharm_rxTRUE"   = "Pharmacist Rx (vs. No)",
+    "papTRUE"        = "PAP Site (vs. No)"
+  ))
+
+mod2_out <- mod2_tidy %>%
+  select(Term = term, OR = estimate, CI_lo = conf.low, CI_hi = conf.high, pval = p.value)
+kable(mod2_out,
+      col.names = c("Term", "OR", "CI lower (95)", "CI upper (95)", "p-value"),
+      digits   = c(0, 2, 2, 2, 4),
+      booktabs = TRUE,
+      caption  = "Model 2 adjusted for pharmacist Rx and PAP enrolment: exponentiated coefficients.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(seq(1, nrow(mod2_out), 2), background = "#EBF3FB") %>%
+  row_spec(2, bold = TRUE, color = "#08306b")
+```
+
+```{r model-comparison, echo=FALSE}
+aic_df <- data.frame(
+  Model = c("Model 1 (unadjusted)", "Model 2 (adjusted)"),
+  AIC   = c(AIC(mod1), AIC(mod2)),
+  `Residual deviance` = c(deviance(mod1), deviance(mod2))
+)
+
+kable(aic_df, digits = 1, booktabs = TRUE,
+      caption = "Model fit comparison.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(1, background = "#EBF3FB")
+```
+
+### Forest Plot: Unadjusted vs. Adjusted Odds Ratios
+
+```{r fig-forest, fig.cap="Forest plot comparing unadjusted (Model 1) and adjusted (Model 2) odds ratios for Paxlovid availability. Points are ORs; horizontal lines are 95% CIs. Dashed line at OR = 1 (null hypothesis).", fig.height=3.2}
+forest_df <- bind_rows(
+  mod1_tidy %>% mutate(Model = "Model 1\n(unadjusted)"),
+  mod2_tidy %>% mutate(Model = "Model 2\n(adjusted)")
+) %>%
+  filter(term != "Intercept") %>%
+  rename(OR = estimate, CI_lo = conf.low, CI_hi = conf.high, Term = term)
+
+ggplot(forest_df, aes(x = OR, y = Term, colour = Model, shape = Model)) +
+  geom_vline(xintercept = 1, linetype = "dashed", colour = "grey50") +
+  geom_errorbarh(aes(xmin = CI_lo, xmax = CI_hi),
+                 height = 0.2, linewidth = 0.7,
+                 position = position_dodge(width = 0.5)) +
+  geom_point(size = 3, position = position_dodge(width = 0.5)) +
+  scale_colour_manual(values = c("Model 1\n(unadjusted)" = "#6baed6",
+                                 "Model 2\n(adjusted)"   = "#2171b5")) +
+  scale_x_log10(breaks = c(0.1, 0.5, 1, 5, 10, 30, 50),
+                labels  = c("0.1", "0.5", "1", "5", "10", "30", "50")) +
+  labs(x = "Odds Ratio (log scale)", y = NULL,
+       title  = "Unadjusted vs. Adjusted Odds Ratios",
+       colour = "Model", shape = "Model") +
+  theme_bw(base_size = 10) +
+  theme(plot.title      = element_text(face = "bold", hjust = 0.5),
+        legend.position = "right")
+```
+
+### Summary of Statistical Results
+
+```{r results-summary-table, echo=FALSE}
+# Fisher exact for completeness
+fish <- fisher.test(ct)
+chi  <- chisq.test(ct, correct = TRUE)
+
+res_df <- data.frame(
+  Test = c("Pearson chi-squared (Yates)",
+           "Fisher's exact test",
+           "Logistic regression - Model 1 (telehealth)",
+           "Logistic regression - Model 2 (telehealth, adjusted)"),
+  OR_X2         = c(round(chi$statistic, 2),
+                     round(fish$estimate, 2),
+                     round(exp(coef(mod1)["telehealthTRUE"]), 2),
+                     round(exp(coef(mod2)["telehealthTRUE"]), 2)),
+  CI_col         = c("--",
+                      paste0("[", round(fish$conf.int[1], 2), ", ",
+                             round(fish$conf.int[2], 2), "]"),
+                      paste0("[", round(mod1_tidy$conf.low[2], 2), ", ",
+                             round(mod1_tidy$conf.high[2], 2), "]"),
+                      paste0("[", round(mod2_tidy$conf.low[2], 2), ", ",
+                             round(mod2_tidy$conf.high[2], 2), "]")),
+  `p-value`      = c("< 0.001", "< 0.001", "< 0.001", "< 0.001")
+)
+
+kable(res_df, booktabs = TRUE,
+      col.names = c("Test", "Statistic or OR", "95pct CI", "p-value"),
+      caption   = "Summary of all hypothesis tests and regression results.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(seq(1, nrow(res_df), 2), background = "#EBF3FB") %>%
+  row_spec(c(2,4), bold = TRUE, background = "#BBDAF0")
+```
+
+## Power Analysis
+
+```{r power-simulation, cache=TRUE}
+# ---------- helper functions (from Checkpoint 4) ----------
+or_to_p1 <- function(p0, OR) {
+  odds1 <- (p0 / (1 - p0)) * OR
+  odds1 / (1 + odds1)
+}
+
+simulate_paxlovid <- function(n, OR, noise, p0 = 0.181,
+                              prop_tele = 0.0061) {
+  p0_noisy <- plogis(qlogis(p0) + rnorm(1, 0, noise))
+  p0_noisy <- pmax(0.01, pmin(0.99, p0_noisy))
+  p1       <- or_to_p1(p0_noisy, OR)
+  tele     <- rbinom(n, 1, prop_tele)
+  pax      <- ifelse(tele == 1, rbinom(n, 1, p1), rbinom(n, 1, p0_noisy))
+  data.frame(telehealth = as.logical(tele), paxlovid = as.logical(pax))
+}
+
+# ---------- power grid ----------
+set.seed(42)
+n_sim       <- 500   # simulations per scenario
+sample_sizes <- c(100, 300, 500, 1000, 2000, 5000, 10000)
+noise_levels <- c(0, 0.5, 1.5)
+OR_obs       <- 33.80
+
+power_results <- expand.grid(n = sample_sizes, noise = noise_levels) %>%
+  rowwise() %>%
+  mutate(
+    power = {
+      p_vals <- replicate(n_sim, {
+        df  <- simulate_paxlovid(n = n, OR = OR_obs, noise = noise)
+        ct2 <- table(df$telehealth, df$paxlovid)
+        if (any(dim(ct2) < 2) || any(ct2 == 0)) return(NA_real_)
+        fisher.test(ct2)$p.value
+      })
+      mean(p_vals < 0.05, na.rm = TRUE)
+    }
+  ) %>%
+  ungroup() %>%
+  mutate(noise_label = factor(paste0("Noise SD = ", noise),
+                              levels = paste0("Noise SD = ", noise_levels)))
+```
+
+```{r fig-power, fig.cap="Simulation-based power curves for detecting the observed OR (~34) as a function of sample size and noise level. Dashed line indicates 80\\% power threshold. Observed dataset size (n = 64,237) far exceeds the minimum required.", fig.height=3.8}
+ggplot(power_results,
+       aes(x = n, y = power, colour = noise_label, group = noise_label)) +
+  geom_line(linewidth = 0.9) +
+  geom_point(size = 2.2) +
+  geom_hline(yintercept = 0.80, linetype = "dashed", colour = "grey40") +
+  annotate("text", x = 500, y = 0.83, label = "80% power",
+           size = 3, colour = "grey40") +
+  scale_x_log10(breaks = sample_sizes,
+                labels  = scales::comma(sample_sizes)) +
+  scale_y_continuous(labels = percent, limits = c(0, 1.02)) +
+  scale_colour_manual(
+    values = c("Noise SD = 0"   = "#2171b5",
+               "Noise SD = 0.5" = "#6baed6",
+               "Noise SD = 1.5" = "#bdd7e7"),
+    name = "Noise level"
+  ) +
+  labs(x = "Sample Size (log scale)",
+       y = "Estimated Power",
+       title = "Power to Detect OR ~34 by Sample Size and Noise") +
+  theme_bw(base_size = 10) +
+  theme(plot.title      = element_text(face = "bold", hjust = 0.5),
+        legend.position = "bottom",
+        axis.text.x     = element_text(angle = 35, hjust = 1))
+```
+
+```{r power-table, echo=FALSE}
+power_wide <- power_results %>%
+  mutate(noise_label = as.character(noise_label)) %>%
+  select(n, noise_label, power) %>%
+  pivot_wider(names_from = noise_label, values_from = power) %>%
+  mutate(across(-n, ~ round(.x * 100, 1)))
+
+kable(power_wide, booktabs = TRUE,
+      col.names = c("n", "Noise SD = 0", "Noise SD = 0.5", "Noise SD = 1.5"),
+      caption   = "Estimated statistical power by sample size and noise level. 500 simulations per cell, OR = 33.80.") %>%
+  kable_styling(latex_options = c("hold_position"), font_size = 9) %>%
+  row_spec(0, bold = TRUE, color = "white", background = "#2171b5") %>%
+  row_spec(seq(1, nrow(power_wide), 2), background = "#EBF3FB")
+```
+
+Under the observed effect size (OR ~34) and with no noise, 80% power is achieved at a sample size well below 1,000. Even with substantial noise (SD = 1.5), power exceeds 80% by n = 2,000. The actual dataset (n = 64,237) is therefore vastly overpowered for this specific association.
+
+
+
+# Conclusions
+
+All three statistical approaches converge on the same conclusion: **telehealth sites are substantially and significantly more likely to stock Paxlovid than non-telehealth sites**, and this association persists after adjustment for pharmacist prescribing authority and PAP enrolment.
+
+The unadjusted odds ratio of 33.8 (95% CI [24.8, 47.1]) changes only modestly in the adjusted model, indicating that pharmacist prescribing authority and PAP enrolment do not confound the telehealth--Paxlovid relationship in a meaningful way. Rather, telehealth status appears to be an independent marker of a site's organisational capacity to maintain antiviral stock. Pharmacist prescribing authority is itself strongly associated with Paxlovid availability in the adjusted model, suggesting these two features synergistically characterise high-access sites.
+
+The simulation-based power analysis confirms that the observed effect is so large that even samples of a few hundred would be sufficient for detection under no noise conditions. The full dataset of 64,237 sites provides ample power to detect meaningful associations, but also highlights a key limitation: the extreme rarity of telehealth sites (~0.6%) means that small subgroup analyses (e.g., by state or provider type) would require careful consideration of expected telehealth site counts.
+
+**Limitations.** The dataset is cross-sectional, precluding causal inference. Sites within the same health system or supply chain are treated as independent, which may inflate statistical precision. Future analyses could incorporate state-level fixed effects or multilevel models to account for geographic clustering, and could extend to outcomes such as Lagevrio availability or home delivery capacity.
+
+
+
+# References
+
+Hammond, J., Leister-Tebbe, H., Gardner, A., et al. (2022). Oral nirmatrelvir for high-risk, nonhospitalized adults with Covid-19. *New England Journal of Medicine*, 386(15), 1397--1408. https://doi.org/10.1056/NEJMoa2118542
+
+Lin, M. Y., Bhatt, D. L., Ballantyne, C. M., et al. (2022). Telehealth and antiviral prescribing during the COVID-19 pandemic. *Journal of the American Medical Informatics Association*, 29(12), 2012--2020. https://doi.org/10.1093/jamia/ocac185
+
+Shah, P. D., Glave, C., & Kesselheim, A. S. (2022). Expanding pharmacist prescribing authority during COVID-19. *Health Affairs*, 41(1), 46--53.
+
+Wen, L. S., & Sadeghi, N. B. (2022). Improving access to COVID-19 treatments. *JAMA*, 327(21), 2083--2084. https://doi.org/10.1001/jama.2022.7868
+
+Wosik, J., Fudim, M., Cameron, B., et al. (2020). Telehealth transformation: COVID-19 and the rise of virtual care. *Journal of the American Medical Informatics Association*, 27(6), 957--962. https://doi.org/10.1093/jamia/ocaa067
+
+
+# AI Use Disclosure Statement
+
+Claude was used to assist in troubleshooting and debugging R code for visualisations and logistic regression output formatting. All analytical decisions; including choice of covariates, model specifications, power simulation parameters, and interpretation, were made by the author and verified manually.

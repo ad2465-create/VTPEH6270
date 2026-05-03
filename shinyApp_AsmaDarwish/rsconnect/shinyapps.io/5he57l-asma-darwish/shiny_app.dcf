@@ -1,0 +1,12 @@
+name: shiny_app
+title: shiny_app
+username: 5he57l-asma-darwish
+account: 5he57l-asma-darwish
+server: shinyapps.io
+hostUrl: https://api.shinyapps.io/v1
+appId: 17268481
+bundleId: 11938633
+url: https://5he57l-asma-darwish.shinyapps.io/shiny_app/
+version: 1
+asMultiple: FALSE
+asStatic: FALSE
