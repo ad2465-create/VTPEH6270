@@ -1,0 +1,12 @@
+# Final Report — Telehealth Status and Paxlovid Availability
+
+## Contents
+- `Final_Report_AsmaDarwish.Rmd` — R Markdown source file
+- `Final_Report_AsmaDarwish.pdf` — Compiled PDF report
+- `COVID-19_Treatments_20260127.csv` — Dataset used in the analysis
+- `preamble.tex` — LaTeX formatting file required to knit the report
+
+## How to Run
+1. Open `Final_Report_AsmaDarwish.Rmd` in RStudio
+2. Ensure all files are in the same folder
+3. Click **Knit** to reproduce the PDF
